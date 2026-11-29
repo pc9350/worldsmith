@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- artifact:start -->
+    <title>Worldsmith</title>
+    <meta name="claude:viewport-fit-sides" content="cover" />
+    <meta name="description" content="Describe any world and watch Claude build it in 3D, piece by piece, as it writes." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    />
+    <style>
+      /* Layout: the world fills the screen. Title card top-left, tools top-right,
+         the build log bottom-left and the prompt bar docked bottom-centre. */
+      :root {
+        --ink: #06070c;
+        --glass: rgba(12, 14, 24, 0.62);
+        --glass-strong: rgba(12, 14, 24, 0.86);
+        --line: rgba(255, 255, 255, 0.13);
+        --text: #eef0f7;
+        --muted: #a2a8bf;
+        --accent: #8ef0d0;
+        --accent-ink: #062018;
+        --danger: #ff8d8d;
+        --font-title: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+        --font-ui: "Manrope", ui-sans-serif, system-ui, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+        color-scheme: dark;
+      }
+      [hidden] { display: none !important; }
+      html, body { height: 100%; }
+      body { margin: 0; background: var(--ink); color: var(--text); font-family: var(--font-ui); font-size: 14px; overflow: hidden; }
+      button, input, textarea { font: inherit; color: inherit; }
+      button { cursor: pointer; }
+      :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+      #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+      .glass { background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3); }
+
+      .top {
+        position: fixed; left: 0; right: 0; top: 0;
+        display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+        padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
+        padding-left: max(16px, env(safe-area-inset-left, 0px));
+        padding-right: max(16px, env(safe-area-inset-right, 0px));
+        pointer-events: none;
+      }
+      .top > * { pointer-events: auto; }
+      .titlecard { max-width: min(520px, 60vw); min-width: 0; }
+      .brand { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+      .title { font-family: var(--font-title); font-size: clamp(30px, 4.2vw, 54px); line-height: 1; margin: 6px 0 6px; font-weight: 400; text-wrap: balance; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.55); }
+      .caption { font-family: var(--font-title); font-style: italic; font-size: clamp(15px, 1.5vw, 19px); color: rgba(238, 240, 247, 0.86); margin: 0; line-height: 1.35; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.7); }
+      .fade { animation: fade 0.9s ease both; }
+      @keyframes fade { from { opacity: 0; transform: translateY(6px); } }
+
+      .tools { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+      .tool { border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 500; }
+      .tool:hover { border-color: rgba(255, 255, 255, 0.3); }
+      .tool[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+      .log {
+        position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 150px);
+        display: flex; flex-direction: column; gap: 4px; pointer-events: none;
+        font-family: var(--font-mono); font-size: 12px; max-width: 46vw;
+      }
+      .log div { color: rgba(238, 240, 247, 0.9); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); animation: logIn 0.35s ease both; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .log div b { color: var(--accent); font-weight: 500; }
+      .log div.old { opacity: 0.45; }
+      @keyframes logIn { from { opacity: 0; transform: translateX(-8px); } }
+
+      .dock {
+        position: fixed; left: 50%; transform: translateX(-50%);
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+        width: min(720px, calc(100vw - 2 * max(16px, env(safe-area-inset-left, 0px))));
+        display: flex; flex-direction: column; gap: 10px;
+      }
+      .chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+      .chip { border-radius: 999px; padding: 6px 12px; font-size: 12.5px; color: var(--muted); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .chip:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.3); }
+      .composer { border-radius: 18px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--glass-strong); }
+      .mode { display: flex; gap: 4px; }
+      .mode button { border: 0; background: transparent; color: var(--muted); padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+      .mode button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+      .row { display: flex; gap: 8px; align-items: flex-end; }
+      #prompt {
+        flex: 1; min-width: 0; resize: none; border: 0; background: transparent; outline: none;
+        font-size: 16px; line-height: 1.4; padding: 8px 6px; max-height: 120px;
+      }
+      #prompt::placeholder { color: rgba(162, 168, 191, 0.8); }
+      .forge {
+        border: 0; border-radius: 12px; padding: 11px 18px; font-weight: 700; font-size: 14px;
+        background: var(--accent); color: var(--accent-ink); white-space: nowrap;
+      }
+      .forge.stop { background: rgba(255, 255, 255, 0.12); color: var(--text); }
+      .forge:disabled { opacity: 0.5; cursor: default; }
+      .status { font-size: 12.5px; color: var(--muted); padding: 0 6px 2px; display: flex; gap: 8px; align-items: center; min-height: 18px; }
+      .status.error { color: var(--danger); }
+      .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); animation: pulse 1.2s ease-in-out infinite; flex: none; }
+      @keyframes pulse { 50% { opacity: 0.3; transform: scale(0.7); } }
+      .linkbtn { border: 0; background: none; color: var(--accent); padding: 0; text-decoration: underline; text-underline-offset: 2px; }
+
+      .sheet { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(4, 5, 9, 0.6); padding: 20px max(16px, env(safe-area-inset-left, 0px)); }
+      .sheet-body { width: min(560px, 100%); max-height: 85dvh; overflow: auto; border-radius: 18px; padding: 20px; box-sizing: border-box; background: var(--glass-strong); }
+      .sheet h2 { font-family: var(--font-title); font-weight: 400; font-size: 30px; margin: 0 0 6px; }
+      .sheet p { color: var(--muted); line-height: 1.5; margin: 0 0 14px; }
+      .sheet img { width: 100%; border-radius: 10px; display: block; }
+      .sheet input { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.35); font-family: var(--font-mono); font-size: 13px; }
+      .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+      .btn { border-radius: 10px; padding: 9px 16px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.06); font-weight: 600; }
+      .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+      .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .card { text-align: left; border-radius: 12px; padding: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.04); }
+      .card:hover { border-color: var(--accent); }
+      .card strong { display: block; font-family: var(--font-title); font-size: 21px; font-weight: 400; margin-bottom: 4px; }
+      .card span { color: var(--muted); font-size: 12.5px; line-height: 1.4; display: block; }
+
+      .hint { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); font-size: 11.5px; color: rgba(238, 240, 247, 0.55); text-shadow: 0 1px 6px rgba(0,0,0,.8); pointer-events: none; }
+
+      @media (max-width: 760px) {
+        .titlecard { max-width: 100%; }
+        .top { flex-direction: column; }
+        .tools { justify-content: flex-start; }
+        .tool { padding: 6px 11px; font-size: 12px; }
+        .log { display: none; }
+        .hint { display: none; }
+        .gallery { grid-template-columns: 1fr; }
+        .chips .chip:nth-child(n + 3) { display: none; }
+      }
+      @media (prefers-reduced-motion: reduce) { .fade, .log div, .pulse { animation: none; } }
+    </style>
+    <!-- artifact:end -->
+  </head>
+  <body>
+    <!-- artifact:body:start -->
+    <canvas id="scene" aria-label="3D world"></canvas>
+
+    <header class="top">
+      <div class="titlecard">
+        <div class="brand">Worldsmith</div>
+        <h1 class="title" id="title">Worldsmith</h1>
+        <p class="caption" id="caption">Describe a world. Watch it build itself.</p>
+      </div>
+      <div class="tools">
+        <button class="tool glass" id="gallery-btn" type="button">Gallery</button>
+        <button class="tool glass" id="orbit-btn" type="button" aria-pressed="true">Cinematic</button>
+        <button class="tool glass" id="snap-btn" type="button">Snapshot</button>
+        <button class="tool glass" id="share-btn" type="button">Share</button>
+        <button class="tool glass" id="key-btn" type="button" hidden>API key</button>
+      </div>
+    </header>
+
+    <div class="log" id="log" aria-live="polite"></div>
+    <div class="hint">Drag to orbit · scroll to zoom</div>
+
+    <div class="dock">
+      <div class="chips" id="chips"></div>
+      <form class="composer glass" id="composer">
+        <div class="mode" id="mode" hidden>
+          <button type="button" data-mode="new" aria-pressed="true">New world</button>
+          <button type="button" data-mode="edit" aria-pressed="false">Change this world</button>
+        </div>
+        <div class="row">
+          <textarea id="prompt" rows="1" placeholder="Describe a world… a floating monastery above a sea of clouds" aria-label="Describe a world"></textarea>
+          <button class="forge" id="forge" type="submit">Forge</button>
+        </div>
+        <div class="status" id="status"></div>
+      </form>
+    </div>
+
+    <div class="sheet" id="sheet" hidden>
+      <div class="sheet-body glass" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+        <h2 id="sheet-title"></h2>
+        <div id="sheet-content"></div>
+        <div class="actions" id="sheet-actions"></div>
+      </div>
+    </div>
+    <!-- artifact:body:end -->
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

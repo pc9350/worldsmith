@@ -1,0 +1,23 @@
+{
+  "name": "worldsmith",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Describe a world and watch Claude build it in 3D.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "artifact": "npm run build && node scripts/artifact.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}
